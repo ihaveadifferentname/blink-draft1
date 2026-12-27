@@ -74,6 +74,22 @@
     });
   });
 
+  // ---- The circle of the logo has the color of the section under the menu
+  const logo = $('.top .logo');
+  if (logo) {
+    const own = logo.className.match(/w-\w+/)[0];
+    const parts = $$('main > *, main ~ section, .foot');
+    const paint = () => {
+      const { top, bottom } = logo.getBoundingClientRect(), middle = (top + bottom) / 2;
+      const under = parts.findLast((el) => { const r = el.getBoundingClientRect(); return r.height && r.top <= middle && r.bottom >= middle && !el.matches('.jump'); });
+      const world = under?.dataset.world ? `w-${under.dataset.world}` : under?.matches('.foot') ? 'w-black' : under?.className.match?.(/\bw-(yellow|orange|blue|purple|sky|green|lime|black|white)\b/)?.[0] ?? own;
+      if (!logo.classList.contains(world)) logo.className = `logo ${world}`;
+    };
+    let soon = 0;
+    addEventListener('scroll', () => { soon ||= requestAnimationFrame(() => { soon = 0; paint(); }); }, { passive: true });
+    paint();
+  }
+
   // ---- The walk on the homepage can stand still
   $('[data-walk]')?.addEventListener('click', (e) => e.currentTarget.closest('.walk').classList.toggle('is-paused'));
 
