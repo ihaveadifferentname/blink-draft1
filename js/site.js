@@ -77,8 +77,8 @@
   // ---- The circle of the logo has the color of the section under the menu
   const logo = $('.top .logo');
   if (logo) {
-    const own = logo.className.match(/w-\w+/)[0];
-    const parts = $$('main > *, main ~ section, .foot');
+    let own = logo.className.match(/w-\w+/)[0];
+    let parts = $$('main > :not(.dev-first, .dev-frame), main ~ section, .dev-first > *, .dev-parts > *, .foot');
     const paint = () => {
       const { top, bottom } = logo.getBoundingClientRect(), middle = (top + bottom) / 2;
       const under = parts.findLast((el) => { const r = el.getBoundingClientRect(); return r.height && r.top <= middle && r.bottom >= middle && !el.matches('.jump'); });
@@ -88,6 +88,46 @@
     let soon = 0;
     addEventListener('scroll', () => { soon ||= requestAnimationFrame(() => { soon = 0; paint(); }); }, { passive: true });
     paint();
+    // The developer pages change without a reload (dev-pages.js).
+    document.addEventListener('blinkdev:page', () => {
+      own = $('.dev-first .hero')?.className.match(/\bw-\w+/)?.[0] ?? own;
+      parts = $$('.dev-first > *, .dev-parts > *, .foot');
+      paint();
+    });
+  }
+
+  // ---- The long menu of the developer pages shows where you are
+  const side = $('.dev-side'), current = side && $('[aria-current]', side);
+  if (current && current.offsetTop > side.clientHeight - 80) side.scrollTop = current.offsetTop - side.clientHeight / 2;
+
+  // ---- Blog lists go on by themselves: the next page is loaded shortly before the end of this one.
+  // Without JavaScript, or if something goes wrong, the links to the next page stay.
+  const pages = $('[data-more]'), grid = pages && $('.post-grid', pages.parentElement);
+  if (grid) {
+    let next = $('[rel=next]', pages)?.href, busy = false;
+    const old = $$('a', pages);
+    old.forEach((a) => { a.hidden = true; });
+    const more = async () => {
+      if (!next || busy) return;
+      busy = true;
+      pages.classList.add('is-loading');
+      try {
+        const answer = await fetch(next);
+        if (!answer.ok) throw new Error(answer.status);
+        const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
+        grid.append(...$$('.posts-list .post', page).map((post) => document.adoptNode(post)));
+        next = $('[data-more] [rel=next]', page)?.href;
+        next &&= new URL($('[data-more] [rel=next]', page).getAttribute('href'), location.href).href;
+      } catch {
+        old.forEach((a) => { a.hidden = false; });
+        $('[rel=next]', pages).href = next;
+        next = undefined;
+      }
+      pages.classList.remove('is-loading');
+      busy = false;
+      if (next && pages.getBoundingClientRect().top < innerHeight + 1200) more();
+    };
+    new IntersectionObserver((all) => { if (all.some((x) => x.isIntersecting)) more(); }, { rootMargin: '1200px 0px' }).observe(pages);
   }
 
   // ---- The walk on the homepage can stand still

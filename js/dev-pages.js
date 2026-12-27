@@ -18,7 +18,7 @@
     var mine = ++turn;
     load(u.pathname).then(function (t) {
       if (mine !== turn) return;
-      var d = new DOMParser().parseFromString(t, "text/html"), parts = [".dev-main", ".dev-toc"];
+      var d = new DOMParser().parseFromString(t, "text/html"), parts = [".dev-first", ".dev-parts"];
       [".dev-side", ".dev-menu-list"].forEach(function (s) { if (!d.querySelector(s) || !document.querySelector(s)) throw new Error(s); });
       parts.forEach(function (s) { if (!d.querySelector(s) || !document.querySelector(s)) throw new Error(s); });
       if (first !== "dev" && d.querySelector("[data-live]")) throw new Error("live"); /* the tutorials code is on the guides only */
