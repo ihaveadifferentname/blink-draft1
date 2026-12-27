@@ -1,2 +1,3 @@
-# blink-draft1
-Built draft of a new design for blink.sv
+# Draft of a new design for blink.sv
+
+This is a built copy for draft1.duczko.com, made with `scripts/prepare-draft.mjs`. The real website is https://www.blink.sv. Don't change files here.
