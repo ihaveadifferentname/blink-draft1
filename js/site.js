@@ -78,7 +78,8 @@
   const logo = $('.top .logo');
   if (logo) {
     let own = logo.className.match(/w-\w+/)[0];
-    let parts = $$('main > :not(.dev-first, .dev-frame), main ~ section, .dev-first > *, .dev-parts > *, .foot');
+    const all = () => $$('main > :not(.dev-first, .dev-frame), main ~ section, .dev-first > *, .dev-parts > *, .foot');
+    let parts = all();
     const paint = () => {
       const { top, bottom } = logo.getBoundingClientRect(), middle = (top + bottom) / 2;
       const under = parts.findLast((el) => { const r = el.getBoundingClientRect(); return r.height && r.top <= middle && r.bottom >= middle && !el.matches('.jump'); });
@@ -88,6 +89,7 @@
     let soon = 0;
     addEventListener('scroll', () => { soon ||= requestAnimationFrame(() => { soon = 0; paint(); }); }, { passive: true });
     paint();
+    document.addEventListener('blink:more', () => { parts = all(); });
     // The developer pages change without a reload (dev-pages.js).
     document.addEventListener('blinkdev:page', () => {
       own = $('.dev-first .hero')?.className.match(/\bw-\w+/)?.[0] ?? own;
@@ -102,11 +104,14 @@
 
   // ---- Blog lists go on by themselves: the next page is loaded shortly before the end of this one.
   // Without JavaScript, or if something goes wrong, the links to the next page stay.
-  const pages = $('[data-more]'), grid = pages && $('.post-grid', pages.parentElement);
-  if (grid) {
+  // The posts come in bands of color (PostBands.astro). A band can begin on one page and go on on the next.
+  const pages = $('[data-more]');
+  if (pages) {
     let next = $('[rel=next]', pages)?.href, busy = false;
-    const old = $$('a', pages);
-    old.forEach((a) => { a.hidden = true; });
+    const links = $$('a', pages);
+    const rest = () => { pages.hidden = !next; };
+    links.forEach((a) => { a.hidden = true; });
+    rest();
     const more = async () => {
       if (!next || busy) return;
       busy = true;
@@ -115,12 +120,17 @@
         const answer = await fetch(next);
         if (!answer.ok) throw new Error(answer.status);
         const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
-        grid.append(...$$('.posts-list .post', page).map((post) => document.adoptNode(post)));
-        next = $('[data-more] [rel=next]', page)?.href;
-        next &&= new URL($('[data-more] [rel=next]', page).getAttribute('href'), location.href).href;
+        $$('.posts-list', page).forEach((band) => {
+          const here = $(`.posts-list[data-band="${band.dataset.band}"] .post-grid`);
+          if (here) here.append(...[...$('.post-grid', band).children].map((post) => document.adoptNode(post)));
+          else pages.before(document.adoptNode(band));
+        });
+        const link = $('[data-more] [rel=next]', page)?.getAttribute('href');
+        next = link && new URL(link, location.href).href;
+        document.dispatchEvent(new CustomEvent('blink:more'));
+        rest();
       } catch {
-        old.forEach((a) => { a.hidden = false; });
-        $('[rel=next]', pages).href = next;
+        links.forEach((a) => { a.hidden = false; if (a.rel === 'next') a.href = next; });
         next = undefined;
       }
       pages.classList.remove('is-loading');
